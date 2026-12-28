@@ -1,0 +1,9 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/ISPFEditor.Core/ISPFEditor.Core.vbproj" />
+    <Project Path="src/ISPFEditor/ISPFEditor.vbproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/ISPFEditor.Tests/ISPFEditor.Tests.vbproj" />
+  </Folder>
+</Solution>

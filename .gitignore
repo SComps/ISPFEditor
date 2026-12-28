@@ -1,0 +1,15 @@
+# .NET / Visual Studio build outputs
+bin/
+obj/
+.vs/
+*.user
+*.suo
+*.pdb
+*.log
+
+# Published binaries & distribution archives
+artifacts/
+
+# OS / Editor clutter
+.DS_Store
+Thumbs.db
