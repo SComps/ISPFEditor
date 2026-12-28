@@ -39,18 +39,27 @@ Module Program
             i += 1
         End While
 
-        Using app As IApplication = Application.Create()
-            app.Init()
-            Using shell As New IspfShell(app)
-                If String.IsNullOrWhiteSpace(targetPath) Then
-                    shell.OpenDirectoryBrowser(Environment.CurrentDirectory)
-                ElseIf Directory.Exists(targetPath) Then
-                    shell.OpenDirectoryBrowser(targetPath)
-                Else
-                    shell.OpenFileSession(targetPath, targetMode, forcedEncoding, fixedLrecl)
-                End If
-                app.Run(shell)
+        Try
+            Using app As IApplication = Application.Create()
+                app.Init()
+                Using shell As New IspfShell(app)
+                    If String.IsNullOrWhiteSpace(targetPath) Then
+                        shell.OpenDirectoryBrowser(Environment.CurrentDirectory)
+                    ElseIf Directory.Exists(targetPath) Then
+                        shell.OpenDirectoryBrowser(targetPath)
+                    Else
+                        shell.OpenFileSession(targetPath, targetMode, forcedEncoding, fixedLrecl)
+                    End If
+                    app.Run(shell)
+                End Using
             End Using
-        End Using
+        Catch ex As Exception
+            Try
+                Console.ResetColor()
+            Catch
+            End Try
+            Console.Error.WriteLine($"ISPFEditor error: {ex.Message}")
+            Environment.ExitCode = 1
+        End Try
     End Sub
 End Module

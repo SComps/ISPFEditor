@@ -29,7 +29,25 @@ Namespace UI
                                    Optional mode As EditMode = EditMode.Edit,
                                    Optional forcedEncoding As FileEncodingKind? = Nothing,
                                    Optional fixedLrecl As Integer = 0)
-            Dim session = EditSession.OpenFile(filePath, mode, forcedEncoding, fixedLrecl)
+            Dim session As EditSession
+            Try
+                session = EditSession.OpenFile(filePath, mode, forcedEncoding, fixedLrecl)
+            Catch ex As Exception
+                If _activeIndex >= 0 AndAlso _activeIndex < _sessions.Count Then
+                    Dim activeBrowser = TryCast(_sessions(_activeIndex), DirectoryBrowserView)
+                    If activeBrowser IsNot Nothing Then
+                        activeBrowser.SetStatusMessage($"Cannot open: {ex.Message}")
+                        Return
+                    End If
+                    Dim activeEditor = TryCast(_sessions(_activeIndex), IspfEditorView)
+                    If activeEditor IsNot Nothing Then
+                        activeEditor.Session.SetMessage("Open failed", ex.Message)
+                        activeEditor.SetNeedsDraw()
+                        Return
+                    End If
+                End If
+                Throw
+            End Try
             Dim editorView As New IspfEditorView(session) With {
                 .OnRequestExit = Sub() CloseActiveSession(),
                 .OnRequestOpenFile = Sub(p, m) OpenFileSession(p, m),

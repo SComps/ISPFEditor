@@ -116,57 +116,61 @@ Namespace UI
         End Property
 
         Protected Overrides Function OnDrawingContent(context As DrawContext) As Boolean
-            Dim w = Viewport.Width
-            Dim h = Viewport.Height
-            If w <= 0 OrElse h <= 0 Then Return True
+            Try
+                Dim w = Viewport.Width
+                Dim h = Viewport.Height
+                If w <= 0 OrElse h <= 0 Then Return True
 
-            Dim dataW = DataViewportWidth
-            Dim bodyH = DataViewportHeight
-            Dim rows = Session.BuildDisplayRows(dataW)
+                Dim dataW = DataViewportWidth
+                Dim bodyH = DataViewportHeight
+                Dim rows = Session.BuildDisplayRows(dataW)
 
-            ' Clamp TopDisplayRow and viewportRow
-            If Session.TopDisplayRow >= rows.Count Then
-                Session.TopDisplayRow = Math.Max(0, rows.Count - 1)
-            End If
-            If _viewportRow >= bodyH Then _viewportRow = bodyH - 1
-            If _viewportRow < 0 Then _viewportRow = 0
+                ' Clamp TopDisplayRow and viewportRow
+                If Session.TopDisplayRow >= rows.Count Then
+                    Session.TopDisplayRow = Math.Max(0, rows.Count - 1)
+                End If
+                If _viewportRow >= bodyH Then _viewportRow = bodyH - 1
+                If _viewportRow < 0 Then _viewportRow = 0
 
-            ' --- Row 0: Header Line ---
-            DrawHeaderLine(w, dataW)
+                ' --- Row 0: Header Line ---
+                DrawHeaderLine(w, dataW)
 
-            ' --- Row 1: Command ===> ... Scroll ===> ... ---
-            If h >= 2 Then
-                DrawCommandLine(w)
-            End If
+                ' --- Row 1: Command ===> ... Scroll ===> ... ---
+                If h >= 2 Then
+                    DrawCommandLine(w)
+                End If
 
-            ' --- Row 2 (optional): Long Message Line ---
-            If _showLongMessage AndAlso h >= 3 Then
-                SetAttribute(IspfTheme.LongMsgAttr)
-                Move(0, 2)
-                AddStr(FitString(Session.LastLongMessage, w))
-            End If
+                ' --- Row 2 (optional): Long Message Line ---
+                If _showLongMessage AndAlso h >= 3 Then
+                    SetAttribute(IspfTheme.LongMsgAttr)
+                    Move(0, 2)
+                    AddStr(SanitizeString(FitString(Session.LastLongMessage, w)))
+                End If
 
-            ' --- Data Area ---
-            Dim yStart = HeaderRows
-            If h > yStart Then
-                Dim actualBodyH = Math.Max(0, h - yStart - FooterRows)
-                For vRow = 0 To actualBodyH - 1
-                    Dim screenY = yStart + vRow
-                    Dim dispIdx = Session.TopDisplayRow + vRow
-                    If dispIdx < rows.Count Then
-                        DrawDisplayRow(rows(dispIdx), screenY, vRow, w, dataW)
-                    Else
-                        SetAttribute(IspfTheme.DataAttr)
-                        Move(0, screenY)
-                        AddStr(New String(" "c, w))
-                    End If
-                Next
-            End If
+                ' --- Data Area ---
+                Dim yStart = HeaderRows
+                If h > yStart Then
+                    Dim actualBodyH = Math.Max(0, h - yStart - FooterRows)
+                    For vRow = 0 To actualBodyH - 1
+                        Dim screenY = yStart + vRow
+                        Dim dispIdx = Session.TopDisplayRow + vRow
+                        If dispIdx < rows.Count Then
+                            DrawDisplayRow(rows(dispIdx), screenY, vRow, w, dataW)
+                        Else
+                            SetAttribute(IspfTheme.DataAttr)
+                            Move(0, screenY)
+                            AddStr(New String(" "c, w))
+                        End If
+                    Next
+                End If
 
-            ' --- Bottom Row: PF Key Bar ---
-            If Session.Profile.ShowPfKeys AndAlso h > HeaderRows Then
-                DrawPfBar(w, h - 1)
-            End If
+                ' --- Bottom Row: PF Key Bar ---
+                If Session.Profile.ShowPfKeys AndAlso h > HeaderRows Then
+                    DrawPfBar(w, h - 1)
+                End If
+            Catch ex As Exception
+                Session.SetMessage("Display error", ex.Message)
+            End Try
 
             Return True
         End Function
@@ -321,11 +325,31 @@ Namespace UI
                     attr = ChooseSyntaxAttr(absCol0, syntaxSpans, baseAttr)
                 End If
                 SetAttribute(attr)
-                Dim ch = If(c < slice.Length, slice(c), " "c)
-                If Char.IsControl(ch) Then ch = "."c
+                Dim ch = SanitizeDisplayChar(If(c < slice.Length, slice(c), " "c))
+                Move(DataStartCol + c, screenY)
                 AddStr(ch.ToString())
             Next
         End Sub
+
+        ''' <summary>
+        ''' Ensures every rendered cell is a guaranteed single-width printable character
+        ''' so binary/wide/surrogate characters never overflow Terminal.Gui's grapheme buffer.
+        ''' </summary>
+        Private Shared Function SanitizeDisplayChar(ch As Char) As Char
+            Dim code = AscW(ch)
+            If code >= 32 AndAlso code <= 126 Then Return ch
+            If code >= 160 AndAlso code <= 255 AndAlso code <> 173 Then Return ch
+            Return "."c
+        End Function
+
+        Private Shared Function SanitizeString(s As String) As String
+            If String.IsNullOrEmpty(s) Then Return String.Empty
+            Dim chars(s.Length - 1) As Char
+            For i = 0 To s.Length - 1
+                chars(i) = SanitizeDisplayChar(s(i))
+            Next
+            Return New String(chars)
+        End Function
 
         Private Function ChooseSyntaxAttr(absCol0 As Integer, spans As List(Of SyntaxSpan), fallback As TuiAttr) As TuiAttr
             For Each sp In spans

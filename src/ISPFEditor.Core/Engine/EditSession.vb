@@ -58,6 +58,8 @@ Namespace Engine
             Lines.Add(New EditLine(String.Empty))
         End Sub
 
+        Public Const MaxFileSizeBytes As Long = 64L * 1024L * 1024L ' 64 MB safety limit
+
         Public Shared Function OpenFile(filePath As String,
                                         Optional mode As EditMode = EditMode.Edit,
                                         Optional forcedEncoding As FileEncodingKind? = Nothing,
@@ -71,6 +73,11 @@ Namespace Engine
             session.Lines.Clear()
 
             If Not String.IsNullOrWhiteSpace(filePath) AndAlso File.Exists(filePath) Then
+                Dim fileLen = New FileInfo(filePath).Length
+                If fileLen > MaxFileSizeBytes Then
+                    Dim sizeMb = fileLen / (1024.0 * 1024.0)
+                    Throw New InvalidOperationException($"File is too large ({sizeMb:0.1} MB). Maximum supported file size is {MaxFileSizeBytes \ (1024L * 1024L)} MB.")
+                End If
                 Dim rawBytes = File.ReadAllBytes(filePath)
                 Dim enc As FileEncodingKind
                 If forcedEncoding.HasValue Then

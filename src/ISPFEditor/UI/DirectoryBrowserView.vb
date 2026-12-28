@@ -73,6 +73,11 @@ Namespace UI
             SetNeedsDraw()
         End Sub
 
+        Public Sub SetStatusMessage(message As String)
+            _statusMsg = If(message, String.Empty)
+            SetNeedsDraw()
+        End Sub
+
         Public Sub RefreshDirectory()
             If _isDriveListMode Then
                 LoadDriveList()
